@@ -17,6 +17,7 @@
     "express-rate-limit": "^8.7.5",
     "file-type": "^22.3.0",
     "multer": "^2.5.0",
+    "qrcode": "^1.5.4",
     "sharp": "^0.35.6"
   }
 }

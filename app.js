@@ -3,15 +3,26 @@ import multer from 'multer';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import sharp from 'sharp';
+import QRCode from 'qrcode';
 import { fileTypeFromBuffer } from 'file-type';
 import Database from 'better-sqlite3';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function lanIp() {
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const f of list || []) {
+      if ((f.family === 'IPv4' || f.family === 4) && !f.internal) return f.address;
+    }
+  }
+  return 'localhost';
+}
 
 export function createApp({
   dataDir = process.env.DATA_DIR || './data',
@@ -40,6 +51,23 @@ export function createApp({
       uploaded_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_photos_visitor ON photos(visitor_id);
+  `);
+  // Upgrade: add new columns if they do not exist yet
+  for (const col of ['visiting', 'relation']) {
+    try { db.exec(`ALTER TABLE visitors ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`); } catch { /* already exists */ }
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS visits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      visitor_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      visiting TEXT NOT NULL DEFAULT '',
+      relation TEXT NOT NULL DEFAULT '',
+      photo_count INTEGER NOT NULL,
+      visited_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_visits_time ON visits(visited_at);
   `);
 
   const app = express();
@@ -81,6 +109,19 @@ export function createApp({
   };
   const urlFor = (filename) => `/photos/${filename}`;
 
+  // ---- QR code: the address visitors scan to open the upload form ----
+  const uploadUrl = (req) => {
+    if (process.env.PUBLIC_URL) return `${process.env.PUBLIC_URL.replace(/\/$/, '')}/upload.html`;
+    return `http://${lanIp()}:${req.socket.localPort}/upload.html`;
+  };
+  app.get('/api/upload-url', (req, res) => res.json({ url: uploadUrl(req) }));
+  app.get('/qr.svg', async (req, res) => {
+    const svg = await QRCode.toString(uploadUrl(req), {
+      type: 'svg', margin: 1, color: { dark: '#2B0F14', light: '#F7EFE6' },
+    });
+    res.type('image/svg+xml').send(svg);
+  });
+
   app.get('/api/config', (req, res) => res.json({ displaySeconds }));
 
   app.get('/api/me', (req, res) => {
@@ -93,6 +134,8 @@ export function createApp({
   // ---- Upload ----
   app.post('/api/upload', uploadLimiter, upload.array('photos', maxFiles), async (req, res) => {
     const name = String(req.body.name || '').trim().slice(0, 40);
+    const visiting = String(req.body.visiting || '').trim().slice(0, 40);
+    const relation = String(req.body.relation || '').trim().slice(0, 40);
     if (!name) return res.status(400).json({ error: 'Name is required.' });
     if (!['on', 'true'].includes(req.body.consent)) {
       return res.status(400).json({ error: 'You must consent to your photos being displayed.' });
@@ -130,14 +173,21 @@ export function createApp({
     const now = new Date().toISOString();
     if (!visitor) {
       const id = crypto.randomUUID();
-      db.prepare('INSERT INTO visitors VALUES (?,?,?,?,?)').run(id, name, now, now, now);
+      db.prepare('INSERT INTO visitors (id, name, consent_at, created_at, last_visit_at, visiting, relation) VALUES (?,?,?,?,?,?,?)')
+        .run(id, name, now, now, now, visiting, relation);
       visitor = { id };
       res.cookie('vid', id, { httpOnly: true, sameSite: 'lax', maxAge: 365 * 24 * 3600 * 1000 });
     } else {
-      db.prepare('UPDATE visitors SET name = ?, last_visit_at = ? WHERE id = ?').run(name, now, visitor.id);
+      db.prepare('UPDATE visitors SET name = ?, visiting = ?, relation = ?, last_visit_at = ? WHERE id = ?')
+        .run(name, visiting, relation, now, visitor.id);
     }
     const insert = db.prepare('INSERT INTO photos (visitor_id, filename, uploaded_at) VALUES (?,?,?)');
-    db.transaction(() => saved.forEach((f) => insert.run(visitor.id, f, now)))();
+    const insertVisit = db.prepare(
+      'INSERT INTO visits (visitor_id, name, visiting, relation, photo_count, visited_at) VALUES (?,?,?,?,?,?)');
+    db.transaction(() => {
+      saved.forEach((f) => insert.run(visitor.id, f, now));
+      insertVisit.run(visitor.id, name, visiting, relation, saved.length, now);
+    })();
 
     const photos = saved.map(urlFor);
     broadcast({ type: 'new', name, photos, previous, returning: previous.length > 0 });
@@ -151,10 +201,56 @@ export function createApp({
     const rows = db.prepare('SELECT filename FROM photos WHERE visitor_id = ?').all(v.id);
     rows.forEach((r) => fs.rmSync(path.join(photoDir, r.filename), { force: true }));
     db.prepare('DELETE FROM photos WHERE visitor_id = ?').run(v.id);
+    db.prepare('DELETE FROM visits WHERE visitor_id = ?').run(v.id);
     db.prepare('DELETE FROM visitors WHERE id = ?').run(v.id);
     res.clearCookie('vid');
     broadcast({ type: 'remove', photos: rows.map((r) => urlFor(r.filename)) });
     res.json({ ok: true, deleted: rows.length });
+  });
+
+  // ---- Admin (host only) ----
+  const ADMIN_KEY = process.env.ADMIN_KEY || '';
+  const isAdmin = (req) => {
+    const given = Buffer.from(req.get('x-admin-key') || '');
+    const real = Buffer.from(ADMIN_KEY);
+    return Boolean(ADMIN_KEY) && given.length === real.length && crypto.timingSafeEqual(given, real);
+  };
+
+  app.get('/api/admin/visitors', (req, res) => {
+    if (!isAdmin(req)) return res.status(401).json({ error: 'Unauthorized' });
+    const rows = db.prepare(`
+      SELECT v.name, v.visiting, v.relation, v.created_at, v.last_visit_at,
+             COUNT(p.id) AS photoCount,
+             (SELECT filename FROM photos WHERE visitor_id = v.id ORDER BY id DESC LIMIT 1) AS latest
+      FROM visitors v LEFT JOIN photos p ON p.visitor_id = v.id
+      GROUP BY v.id ORDER BY v.last_visit_at DESC LIMIT 100
+    `).all();
+    res.json(rows.map((r) => ({
+      name: r.name,
+      visiting: r.visiting,
+      relation: r.relation,
+      firstVisit: r.created_at,
+      lastVisit: r.last_visit_at,
+      photoCount: r.photoCount,
+      thumb: r.latest ? urlFor(r.latest) : null,
+    })));
+  });
+
+  app.get('/api/admin/history', (req, res) => {
+    if (!isAdmin(req)) return res.status(401).json({ error: 'Unauthorized' });
+    const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 365);
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    const rows = db.prepare(`
+      SELECT name, visiting, relation, photo_count, visited_at
+      FROM visits WHERE visited_at >= ? ORDER BY visited_at DESC LIMIT 500
+    `).all(since);
+    res.json(rows.map((r) => ({
+      name: r.name,
+      visiting: r.visiting,
+      relation: r.relation,
+      photoCount: r.photo_count,
+      visitedAt: r.visited_at,
+    })));
   });
 
   // ---- Error handler (multer limits etc.) ----

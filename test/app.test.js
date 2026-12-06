@@ -6,6 +6,8 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { createApp } from '../app.js';
 
+process.env.ADMIN_KEY = 'testkey';
+
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'slideshow-'));
 const server = createApp({ dataDir }).listen(0);
 const base = `http://localhost:${server.address().port}`;
@@ -64,4 +66,22 @@ test('handles several simultaneous uploads', async () => {
       fetch(`${base}/api/upload`, { method: 'POST', body: form({ name: `User${i}`, buf }) })),
   );
   assert.ok(results.every((r) => r.status === 200));
+});
+
+test('admin history requires the key', async () => {
+  const res = await fetch(`${base}/api/admin/history`);
+  assert.equal(res.status, 401);
+});
+
+test('history records each visit and is erased when the visitor deletes their data', async () => {
+  const up = await fetch(`${base}/api/upload`, { method: 'POST', body: form({ name: 'HistoryUser', buf: await png() }) });
+  const cookie = up.headers.get('set-cookie').split(';')[0];
+  const headers = { 'x-admin-key': 'testkey' };
+
+  let list = await (await fetch(`${base}/api/admin/history`, { headers })).json();
+  assert.ok(list.some((v) => v.name === 'HistoryUser'));
+
+  await fetch(`${base}/api/me/delete`, { method: 'POST', headers: { cookie } });
+  list = await (await fetch(`${base}/api/admin/history`, { headers })).json();
+  assert.ok(!list.some((v) => v.name === 'HistoryUser'));
 });
