@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Slideshow</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
+    #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #img { max-width: 100%; max-height: 100%; opacity: 0; transition: opacity .6s; }
+    #img.on { opacity: 1; }
+    #caption { position: fixed; bottom: 2rem; left: 0; right: 0; text-align: center; font-size: 2rem;
+               text-shadow: 0 2px 8px #000; }
+    #idle { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; text-align: center; padding: 2rem; }
+  </style>
+</head>
+<body>
+  <div id="stage"><img id="img" alt=""></div>
+  <div id="caption"></div>
+  <div id="idle">Visit /upload.html on your phone to add your photo!</div>
+
+  <script>
+    const img = document.getElementById('img');
+    const caption = document.getElementById('caption');
+    const idle = document.getElementById('idle');
+    let displayMs = 8000;
+    const queue = [];            // items: { url, name, label }
+    let playing = false;
+    let current = null;
+
+    fetch('/api/config').then(r => r.json()).then(c => displayMs = c.displaySeconds * 1000);
+
+    const es = new EventSource('/events');
+    es.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'new') {
+        // new photos first, then the visitor's earlier photos. FIFO between visitors.
+        m.photos.forEach(url => queue.push({ url, name: m.name, label: 'New!' }));
+        m.previous.forEach(url => queue.push({ url, name: m.name, label: 'Welcome back' }));
+        if (!playing) next();
+      } else if (m.type === 'remove') {
+        const gone = new Set(m.photos);
+        for (let i = queue.length - 1; i >= 0; i--) if (gone.has(queue[i].url)) queue.splice(i, 1);
+      }
+    };
+
+    function preload(url) {
+      return new Promise((resolve) => {
+        const i = new Image();
+        i.onload = () => resolve(true);
+        i.onerror = () => resolve(false);
+        i.src = url;
+      });
+    }
+
+    async function next() {
+      const item = queue.shift();
+      if (!item) {                       // queue empty -> idle screen
+        playing = false; current = null;
+        img.classList.remove('on'); caption.textContent = '';
+        idle.style.display = 'flex';
+        return;
+      }
+      playing = true;
+      if (!(await preload(item.url))) return next();   // skip broken/deleted images
+      current = item;
+      idle.style.display = 'none';
+      img.src = item.url;
+      img.classList.add('on');
+      caption.textContent = `${item.label} — ${item.name}`;   // textContent => no XSS
+      setTimeout(next, displayMs);
+    }
+  </script>
+</body>
+</html>
