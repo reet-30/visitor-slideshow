@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visitors</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    #wrap { width: min(860px, calc(100% - 2rem)); margin: 1rem auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { padding: .6rem; text-align: left; border-bottom: 1px solid #C9A66B; }
+    th { color: #5C1A2B; }
+    img.thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; }
+    #go { margin-top: .8rem; padding: .7rem 1.2rem; color: #fff; background: #C8102E; border: 0; }
+    .tabs { display: flex; gap: .5rem; margin-top: 1.2rem; }
+    .tab { padding: .55rem 1.1rem; color: #5C1A2B; background: transparent; border: 1px solid #5C1A2B; }
+    .tab.on { color: #F7EFE6; background: #5C1A2B; }
+    #filters { display: flex; gap: .5rem; margin-top: 1rem; }
+    #filters select { width: auto; }
+    #count { margin-top: .8rem; font-style: italic; color: #5C1A2B; }
+  </style>
+</head>
+<body class="upload">
+  <h1>Visitor Log</h1>
+  <div id="wrap">
+    <input type="password" id="key" placeholder="Admin key">
+    <button id="go">Open</button>
+    <div id="msg" style="width:auto"></div>
+
+    <div id="panel" hidden>
+      <div class="tabs">
+        <button id="tabV" class="tab on">Visitors</button>
+        <button id="tabH" class="tab">History</button>
+      </div>
+      <div id="filters">
+        <select id="days">
+          <option value="1">Last 24 hours</option>
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="365">Last year</option>
+        </select>
+        <input type="text" id="search" placeholder="Search name or who they visited">
+      </div>
+      <div id="count"></div>
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let view = 'visitors', timer, data = [];
+
+    const cell = (t) => { const td = document.createElement('td'); td.textContent = t; return td; };
+    const fmt = (s) => new Date(s).toLocaleString();
+
+    function head(cols) {
+      const tr = document.createElement('tr');
+      cols.forEach((c) => { const th = document.createElement('th'); th.textContent = c; tr.append(th); });
+      $('thead').replaceChildren(tr);
+    }
+
+    function render() {
+      const q = $('search').value.trim().toLowerCase();
+      const list = data.filter((v) =>
+        !q || v.name.toLowerCase().includes(q) || (v.visiting || '').toLowerCase().includes(q));
+      const rows = $('rows');
+      rows.replaceChildren();
+
+      if (view === 'visitors') {
+        head(['', 'Name', 'Visiting', 'Relation', 'Photos', 'Last visit']);
+        for (const v of list) {
+          const tr = document.createElement('tr');
+          const td1 = document.createElement('td');
+          if (v.thumb) {
+            const i = document.createElement('img');
+            i.className = 'thumb'; i.src = v.thumb; i.alt = '';
+            td1.append(i);
+          }
+          tr.append(td1, cell(v.name), cell(v.visiting), cell(v.relation), cell(v.photoCount), cell(fmt(v.lastVisit)));
+          rows.append(tr);
+        }
+        $('count').textContent = `${list.length} visitor(s)`;
+      } else {
+        head(['When', 'Name', 'Visiting', 'Relation', 'Photos']);
+        for (const v of list) {
+          const tr = document.createElement('tr');
+          tr.append(cell(fmt(v.visitedAt)), cell(v.name), cell(v.visiting), cell(v.relation), cell(v.photoCount));
+          rows.append(tr);
+        }
+        $('count').textContent = `${list.length} visit(s)`;
+      }
+    }
+
+    async function load() {
+      const url = view === 'visitors' ? '/api/admin/visitors' : `/api/admin/history?days=${$('days').value}`;
+      const res = await fetch(url, { headers: { 'x-admin-key': $('key').value } });
+      if (!res.ok) {
+        $('msg').textContent = 'Wrong key.'; $('msg').className = 'err';
+        $('panel').hidden = true; clearInterval(timer);
+        return;
+      }
+      $('msg').textContent = '';
+      data = await res.json();
+      $('panel').hidden = false;
+      $('filters').hidden = view !== 'history' && false; // search is useful on both tabs
+      render();
+    }
+
+    function setView(v) {
+      view = v;
+      $('tabV').classList.toggle('on', v === 'visitors');
+      $('tabH').classList.toggle('on', v === 'history');
+      $('days').style.display = v === 'history' ? '' : 'none';
+      load();
+    }
+
+    $('go').addEventListener('click', () => {
+      clearInterval(timer);
+      setView(view);
+      timer = setInterval(load, 5000);
+    });
+    $('tabV').addEventListener('click', () => setView('visitors'));
+    $('tabH').addEventListener('click', () => setView('history'));
+    $('days').addEventListener('change', load);
+    $('search').addEventListener('input', render);
+  </script>
+</body>
+</html>

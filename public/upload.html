@@ -3,34 +3,40 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Share your photos</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 2rem auto; padding: 0 1rem; }
-    label { display: block; margin: 1rem 0 .25rem; font-weight: 600; }
-    input[type=text], input[type=file] { width: 100%; padding: .6rem; box-sizing: border-box; }
-    button { margin-top: 1rem; padding: .7rem 1.2rem; font-size: 1rem; cursor: pointer; }
-    #msg { margin-top: 1rem; }
-    .err { color: #b00020; } .ok { color: #1b7f3b; }
-    .consent { font-weight: normal; }
-  </style>
+  <title>Share Your Moment</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-  <h1>Share your photos</h1>
+<body class="upload">
+  <h1>Share Your Moment</h1>
   <p id="welcome"></p>
   <form id="form">
     <label for="name">Your name</label>
     <input type="text" id="name" name="name" maxlength="40" required>
+
+    <label for="visiting">Who are you visiting?</label>
+    <input type="text" id="visiting" name="visiting" maxlength="40" required>
+
+    <label for="relation">Your relationship</label>
+    <select id="relation" name="relation" required>
+      <option value="">Choose…</option>
+      <option>Family</option>
+      <option>Friend</option>
+      <option>Colleague</option>
+      <option>Neighbour</option>
+      <option>Service / Delivery</option>
+      <option>Other</option>
+    </select>
 
     <label for="photos">Photos (JPEG/PNG/WebP, max 5 MB each)</label>
     <input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple required>
 
     <label class="consent">
       <input type="checkbox" name="consent" required>
-      I agree my photos and the name I enter will be shown publicly on the display.
-      I can delete them any time.
+      <span>I agree my photos and the name I enter will be shown publicly on the display.
+      I can delete them any time.</span>
     </label>
 
-    <button type="submit" id="btn">Upload</button>
+    <button type="submit" id="btn">Share</button>
   </form>
   <button id="del" hidden>Delete all my photos</button>
   <div id="msg"></div>

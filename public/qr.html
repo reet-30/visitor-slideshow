@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome sign</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="upload">
+  <h1>Welcome</h1>
+  <div class="sign">
+    <img src="/qr.svg" alt="QR code to open the upload form">
+    <div class="big">Scan to share your photo</div>
+    <div id="url"></div>
+    <div class="wifi" id="wifi"></div>
+
+    <div class="noprint">
+      <label for="ssid">Wi-Fi name</label>
+      <input type="text" id="ssid" placeholder="e.g. HomeWiFi">
+      <label for="pass">Wi-Fi password</label>
+      <input type="text" id="pass" placeholder="e.g. welcome123">
+      <button id="print" style="margin-top:1rem;padding:.7rem 1.2rem;color:#fff;background:#C8102E;border:0;">Print this sign</button>
+    </div>
+  </div>
+
+  <script>
+    fetch('/api/upload-url').then(r => r.json()).then(c => {
+      document.getElementById('url').textContent = c.url;
+    });
+    const wifi = document.getElementById('wifi');
+    function update() {
+      const s = document.getElementById('ssid').value.trim();
+      const p = document.getElementById('pass').value.trim();
+      wifi.textContent = s ? `1. Join Wi-Fi: ${s}${p ? '  |  Password: ' + p : ''}   2. Scan the code` : '';
+    }
+    document.getElementById('ssid').addEventListener('input', update);
+    document.getElementById('pass').addEventListener('input', update);
+    document.getElementById('print').addEventListener('click', () => window.print());
+  </script>
+</body>
+</html>

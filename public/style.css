@@ -1,0 +1,255 @@
+/* ===== Palette: cherry, wine, brown on cream ===== */
+:root {
+  --base: #2B0F14;
+  --wine: #5C1A2B;
+  --brown: #6B4226;
+  --cherry: #C8102E;
+  --cream: #F7EFE6;
+  --espresso: #2B1A14;
+  --gold: #C9A66B;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; font-family: Georgia, 'Times New Roman', serif; }
+
+/* ===================== UPLOAD / ADMIN / QR PAGES ===================== */
+body.upload {
+  background: var(--cream);
+  color: var(--espresso);
+  height: auto;
+  min-height: 100%;
+  padding-bottom: 3rem;
+}
+
+body.upload h1 {
+  margin: 0 0 1.5rem;
+  padding: 1.8rem 1rem;
+  text-align: center;
+  font-weight: normal;
+  letter-spacing: .08em;
+  color: var(--cream);
+  background: linear-gradient(135deg, var(--wine), var(--brown));
+  border-bottom: 3px solid var(--gold);
+}
+
+body.upload #welcome,
+body.upload form,
+body.upload #del,
+body.upload #msg {
+  width: min(480px, calc(100% - 2rem));
+  margin: 1rem auto;
+}
+
+#welcome { font-style: italic; text-align: center; color: var(--wine); }
+#welcome:empty, #msg:empty { display: none; }
+
+body.upload form {
+  background: #FFFBF7;
+  border: 1px solid var(--gold);
+  border-top: 4px solid var(--cherry);
+  border-radius: 10px;
+  padding: 1.5rem;
+  box-shadow: 0 8px 24px rgba(92, 26, 43, .15);
+}
+
+body.upload label {
+  display: block;
+  margin: 1.1rem 0 .35rem;
+  font-weight: bold;
+  color: var(--wine);
+}
+
+body.upload input[type=text],
+body.upload input[type=password],
+body.upload input[type=file],
+body.upload select {
+  width: 100%;
+  padding: .7rem;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--espresso);
+  background: #fff;
+  border: 1px solid var(--brown);
+  border-radius: 6px;
+}
+
+body.upload input:focus,
+body.upload select:focus {
+  outline: 2px solid var(--cherry);
+  outline-offset: 1px;
+}
+
+body.upload input[type=file]::file-selector-button {
+  margin-right: .8rem;
+  padding: .45rem .9rem;
+  font-family: inherit;
+  color: var(--cream);
+  background: var(--brown);
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+body.upload label.consent {
+  display: flex;
+  gap: .6rem;
+  align-items: flex-start;
+  margin-top: 1.4rem;
+  font-weight: normal;
+  font-size: .95rem;
+  color: var(--espresso);
+}
+body.upload label.consent input { margin-top: .3rem; accent-color: var(--cherry); }
+
+body.upload button {
+  font-family: inherit;
+  font-size: 1.05rem;
+  letter-spacing: .05em;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+#btn {
+  width: 100%;
+  margin-top: 1.4rem;
+  padding: .85rem;
+  color: #fff;
+  background: var(--cherry);
+  border: 0;
+}
+#btn:hover { background: var(--wine); }
+#btn:disabled { opacity: .6; cursor: wait; }
+
+#del {
+  display: block;
+  padding: .7rem;
+  color: var(--wine);
+  background: transparent;
+  border: 1px solid var(--wine);
+}
+#del:hover { color: var(--cream); background: var(--wine); }
+
+#msg { text-align: center; }
+.err { color: var(--cherry); font-weight: bold; }
+.ok { color: #2F6B3A; font-weight: bold; }
+
+/* ===================== DISPLAY PAGE ===================== */
+body.display {
+  overflow: hidden;
+  color: var(--cream);
+  background: radial-gradient(ellipse at center, var(--wine) 0%, var(--base) 75%);
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 2rem 7rem;
+}
+
+#img {
+  max-width: 100%;
+  max-height: 100%;
+  border: 2px solid var(--gold);
+  border-radius: 4px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .65);
+  opacity: 0;
+  transition: opacity .6s;
+}
+#img.on { opacity: 1; }
+
+#caption {
+  position: fixed;
+  bottom: 1.8rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 2rem;
+  font-style: italic;
+  letter-spacing: .04em;
+  color: var(--cream);
+  text-shadow: 0 2px 8px #000;
+}
+#caption:not(:empty)::after {
+  content: "";
+  display: block;
+  width: 90px;
+  height: 3px;
+  margin: .7rem auto 0;
+  background: var(--cherry);
+}
+
+#idle {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  color: var(--gold);
+}
+.idle-title {
+  font-size: 4.5rem;
+  font-style: italic;
+  letter-spacing: .12em;
+  color: var(--cream);
+}
+.idle-title::after {
+  content: "";
+  display: block;
+  width: 110px;
+  height: 3px;
+  margin: 1rem auto 1.2rem;
+  background: var(--cherry);
+}
+.idle-sub { font-size: 2rem; font-style: italic; margin-bottom: 1.8rem; }
+.idle-qr {
+  width: 220px;
+  height: 220px;
+  padding: 10px;
+  background: var(--cream);
+  border: 3px solid var(--gold);
+  border-radius: 8px;
+}
+.idle-url { margin-top: 1.2rem; font-size: 1.2rem; letter-spacing: .05em; color: var(--cream); opacity: .85; }
+.idle-url span { color: var(--gold); }
+
+#qrcorner {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  width: 110px;
+  text-align: center;
+  font-size: .8rem;
+  font-style: italic;
+  color: var(--gold);
+}
+#qrcorner img {
+  display: block;
+  width: 110px;
+  height: 110px;
+  margin-bottom: .3rem;
+  padding: 5px;
+  background: var(--cream);
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+}
+
+/* ===================== QR SIGN PAGE (print) ===================== */
+.sign { width: min(520px, calc(100% - 2rem)); margin: 1rem auto; text-align: center; }
+.sign img {
+  width: min(360px, 80%);
+  padding: 14px;
+  background: #fff;
+  border: 3px solid var(--gold);
+  border-radius: 10px;
+}
+.sign .big { font-size: 1.8rem; font-style: italic; color: var(--wine); margin: 1rem 0 .3rem; }
+.sign .wifi { font-size: 1.1rem; margin-top: 1rem; }
+.noprint { margin-top: 2rem; }
+@media print { .noprint { display: none !important; } }
